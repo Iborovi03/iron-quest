@@ -7,3 +7,7 @@ Installable as an app (PWA) and works offline. Your data is stored on your phone
 ## Install on your phone
 - **Android (Chrome):** open the site → ⋮ menu → **Install app**.
 - **iPhone (Safari):** open the site → Share → **Add to Home Screen**.
+
+## Android app (APK)
+Every push to `main` builds a real Android app with GitHub Actions.
+Direct download: https://github.com/Iborovi03/iron-quest/releases/download/android/iron-quest.apk

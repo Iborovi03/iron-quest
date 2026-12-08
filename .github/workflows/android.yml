@@ -1,0 +1,67 @@
+name: Build Android app
+
+# Wraps the web app in a native Android shell (Capacitor) and publishes
+# iron-quest.apk as a GitHub release, every time main changes.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-apk
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - uses: android-actions/setup-android@v3
+
+      - name: Create the Android project
+        run: |
+          mkdir -p cap/www
+          cp index.html manifest.webmanifest cap/www/
+          cp -r icons cap/www/
+          cp -r android-build/assets cap/assets
+          cd cap
+          npm init -y > /dev/null
+          npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6 @capacitor/assets@3
+          npx cap init "Iron Quest" io.github.iborovi03.ironquest --web-dir www
+          npx cap add android
+          npx capacitor-assets generate --android
+          sed -i "s/versionCode 1$/versionCode ${{ github.run_number }}/; s/versionName \"1.0\"/versionName \"1.${{ github.run_number }}\"/" android/app/build.gradle
+          npx cap sync android
+
+      - name: Build the APK
+        run: |
+          # Same signing key every build, so new versions install over the old one and keep your data.
+          mkdir -p ~/.android
+          cp android-build/debug.keystore ~/.android/debug.keystore
+          cd cap/android
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+          cp app/build/outputs/apk/debug/app-debug.apk "$GITHUB_WORKSPACE/iron-quest.apk"
+
+      - name: Publish the download
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete android --yes --cleanup-tag || true
+          gh release create android iron-quest.apk \
+            --target "${{ github.sha }}" \
+            --title "Iron Quest for Android (build ${{ github.run_number }})" \
+            --notes "Download iron-quest.apk on your Android phone and open it to install. New builds install over the old one and keep your workouts."
